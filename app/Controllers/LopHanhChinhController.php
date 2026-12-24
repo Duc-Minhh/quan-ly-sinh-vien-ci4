@@ -3,7 +3,7 @@
 namespace App\Controllers;
 
 use App\Controllers\BaseController;
-use App\Models\GiangVienModel;  
+use App\Models\GiangVienModel;
 use App\Models\LopHanhChinhModel;
 use CodeIgniter\HTTP\ResponseInterface;
 
@@ -18,9 +18,6 @@ class LopHanhChinhController extends BaseController
         $this->giangVienModel = new GiangVienModel();
     }
 
-    /**
-     * Danh sách lớp hành chính + tìm kiếm.
-     */
     public function index()
     {
         $tuKhoa = trim((string) $this->request->getGet('q'));
@@ -32,9 +29,19 @@ class LopHanhChinhController extends BaseController
         ]);
     }
 
-    /**
-     * Mở form thêm mới lớp hành chính.
-     */
+    public function timKiemJson()
+    {
+        $tuKhoa = trim((string) $this->request->getGet('q'));
+        $dsLop  = $this->lopModel->layDanhSach($tuKhoa);
+
+        return $this->response->setJSON([
+            'status'  => 'success',
+            'total'   => count($dsLop),
+            'isAdmin' => session('vai_tro') === 'admin',
+            'data'    => $dsLop,
+        ]);
+    }
+
     public function them()
     {
         return view('lop_hanh_chinh/form', [
@@ -45,9 +52,6 @@ class LopHanhChinhController extends BaseController
         ]);
     }
 
-    /**
-     * Lưu lớp hành chính mới.
-     */
     public function luu()
     {
         $duLieu = $this->layDuLieuForm();
@@ -62,9 +66,6 @@ class LopHanhChinhController extends BaseController
             ->with('success', 'Thêm lớp hành chính thành công!');
     }
 
-    /**
-     * Mở form sửa lớp hành chính.
-     */
     public function sua(int $id)
     {
         $lop = $this->lopModel->find($id);
@@ -82,9 +83,6 @@ class LopHanhChinhController extends BaseController
         ]);
     }
 
-    /**
-     * Cập nhật lớp hành chính.
-     */
     public function capNhat(int $id)
     {
         if (!$this->lopModel->find($id)) {
@@ -105,9 +103,6 @@ class LopHanhChinhController extends BaseController
             ->with('success', 'Cập nhật lớp hành chính thành công!');
     }
 
-    /**
-     * Xóa lớp hành chính.
-     */
     public function xoa(int $id)
     {
         if (!$this->lopModel->find($id)) {
@@ -121,9 +116,6 @@ class LopHanhChinhController extends BaseController
             ->with('success', 'Đã xóa lớp hành chính thành công!');
     }
 
-    /**
-     * Gom dữ liệu từ form POST.
-     */
     private function layDuLieuForm(): array
     {
         $idCoVan = trim((string) $this->request->getPost('id_co_van'));
@@ -135,5 +127,5 @@ class LopHanhChinhController extends BaseController
             'id_co_van' => $idCoVan !== '' ? (int) $idCoVan : null,
             'nien_khoa' => trim((string) $this->request->getPost('nien_khoa')),
         ];
-    }    
+    }
 }

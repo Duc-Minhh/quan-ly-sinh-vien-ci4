@@ -26,7 +26,6 @@
                         required
                     >
                 </div>
-
                 <div class="col-md-5">
                     <label class="form-label fw-semibold">Họ và tên <span class="text-danger">*</span></label>
                     <input

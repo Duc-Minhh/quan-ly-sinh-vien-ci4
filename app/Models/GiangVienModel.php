@@ -10,7 +10,7 @@ class GiangVienModel extends Model
     protected $primaryKey       = 'id';
     protected $useAutoIncrement = true;
     protected $returnType       = 'array';
-    protected $useSoftDeletes   = false;
+    protected $useSoftDeletes   = true;
     protected $protectFields    = true;
     protected $allowedFields    = [
         'ma_giang_vien',
@@ -30,14 +30,12 @@ class GiangVienModel extends Model
     protected array $casts = [];
     protected array $castHandlers = [];
 
-    // Dates
     protected $useTimestamps = false;
     protected $dateFormat    = 'datetime';
     protected $createdField  = 'created_at';
     protected $updatedField  = 'updated_at';
     protected $deletedField  = 'deleted_at';
 
-    // Validation
     protected $validationRules      = [
         'id'            => 'permit_empty|is_natural_no_zero',
         'ma_giang_vien' => 'required|max_length[20]|is_unique[giang_vien.ma_giang_vien,id,{id}]',
@@ -70,7 +68,6 @@ class GiangVienModel extends Model
     protected $skipValidation       = false;
     protected $cleanValidationRules = true;
 
-    // Callbacks
     protected $allowCallbacks = true;
     protected $beforeInsert   = [];
     protected $afterInsert    = [];
@@ -88,7 +85,8 @@ class GiangVienModel extends Model
                 . '(SELECT COUNT(*) FROM lop_hanh_chinh lhc WHERE lhc.id_co_van = gv.id) AS so_lop_co_van, '
                 . '(SELECT COUNT(*) FROM lop_hoc_phan lhp WHERE lhp.id_giang_vien = gv.id) AS so_lop_hoc_phan',
                 false
-            );
+            )
+            ->where('gv.deleted_at', null);
 
         if (!empty($tuKhoa)) {
             $builder->groupStart()
@@ -100,5 +98,35 @@ class GiangVienModel extends Model
         }
 
         return $builder->orderBy('gv.ma_giang_vien', 'ASC')->get()->getResultArray();
+    }
+
+    public function layDanhSachDaXoa(): array
+    {
+        return $this->db->table('giang_vien gv')
+            ->select(
+                'gv.*, '
+                . '(SELECT COUNT(*) FROM lop_hanh_chinh lhc WHERE lhc.id_co_van = gv.id) AS so_lop_co_van, '
+                . '(SELECT COUNT(*) FROM lop_hoc_phan lhp WHERE lhp.id_giang_vien = gv.id) AS so_lop_hoc_phan',
+                false
+            )
+            ->where('gv.deleted_at IS NOT NULL', null, false)
+            ->orderBy('gv.deleted_at', 'DESC')
+            ->get()
+            ->getResultArray();
+    }
+
+    public function demDaXoa(): int
+    {
+        return $this->db->table('giang_vien')
+            ->where('deleted_at IS NOT NULL', null, false)
+            ->countAllResults();
+    }
+
+    public function khoiPhuc(int $id): bool
+    {
+        return $this->db->table($this->table)
+            ->where('id', $id)
+            ->where('deleted_at IS NOT NULL', null, false)
+            ->update(['deleted_at' => null]);
     }
 }

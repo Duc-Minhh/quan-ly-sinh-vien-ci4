@@ -26,14 +26,12 @@ class LopHanhChinhModel extends Model
     protected array $casts = [];
     protected array $castHandlers = [];
 
-    // Dates
     protected $useTimestamps = false;
     protected $dateFormat    = 'datetime';
     protected $createdField  = 'created_at';
     protected $updatedField  = 'updated_at';
     protected $deletedField  = 'deleted_at';
 
-    // Validation
     protected $validationRules      = [
         'id'        => 'permit_empty|is_natural_no_zero',
         'ma_lop'    => 'required|max_length[20]|is_unique[lop_hanh_chinh.ma_lop,id,{id}]',
@@ -63,7 +61,6 @@ class LopHanhChinhModel extends Model
     protected $skipValidation       = false;
     protected $cleanValidationRules = true;
 
-    // Callbacks
     protected $allowCallbacks = true;
     protected $beforeInsert   = [];
     protected $afterInsert    = [];
@@ -81,10 +78,10 @@ class LopHanhChinhModel extends Model
                 . 'gv.ma_giang_vien AS ma_co_van, '
                 . 'gv.hoc_vi AS hoc_vi_co_van, '
                 . 'gv.ho_ten AS ten_co_van, '
-                . '(SELECT COUNT(*) FROM sinh_vien sv WHERE sv.id_lop_hanh_chinh = lhc.id) AS so_sinh_vien',
+                . '(SELECT COUNT(*) FROM sinh_vien sv WHERE sv.id_lop_hanh_chinh = lhc.id AND sv.deleted_at IS NULL) AS so_sinh_vien',
                 false
             )
-            ->join('giang_vien gv', 'gv.id = lhc.id_co_van', 'left');
+            ->join('giang_vien gv', 'gv.id = lhc.id_co_van AND gv.deleted_at IS NULL', 'left');
 
         if (!empty($tuKhoa)) {
             $builder->groupStart()

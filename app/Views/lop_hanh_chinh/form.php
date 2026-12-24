@@ -1,11 +1,3 @@
-<?php
-/**
- * @var string     $title
- * @var string     $action
- * @var array|null $lop
- * @var array      $dsGiangVien
- */
-?>
 <?= $this->extend('layouts/main') ?>
 
 <?= $this->section('content') ?>

@@ -1,11 +1,3 @@
-<?php
-/**
- * @var string     $title
- * @var string     $action
- * @var array|null $sv
- * @var array      $dsLop
- */
-?>
 <?= $this->extend('layouts/main') ?>
 
 <?= $this->section('content') ?>
@@ -19,7 +11,7 @@
 
 <div class="card shadow-sm border-0">
     <div class="card-body p-4">
-        <form method="post" action="<?= esc($action) ?>">
+        <form method="post" action="<?= esc($action) ?>" enctype="multipart/form-data">
             <?= csrf_field() ?>
 
             <div class="row g-3">
@@ -128,6 +120,38 @@
                         value="<?= esc(old('dia_chi', $sv['dia_chi'] ?? '')) ?>"
                     >
                 </div>
+
+                <div class="col-md-12">
+                    <label class="form-label fw-semibold">Ảnh đại diện</label>
+                    <div class="d-flex align-items-center gap-3 flex-wrap">
+                        <img
+                            id="preview-anh"
+                            src="<?= !empty($sv['anh_dai_dien']) ? base_url('uploads/sinh_vien/' . $sv['anh_dai_dien']) : '' ?>"
+                            alt="Ảnh đại diện sinh viên"
+                            class="rounded-circle object-fit-cover border <?= empty($sv['anh_dai_dien']) ? 'd-none' : '' ?>"
+                            width="72"
+                            height="72"
+                        >
+                        <div class="flex-grow-1">
+                            <input
+                                type="file"
+                                id="input-anh"
+                                name="anh_dai_dien"
+                                class="form-control"
+                                accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
+                            >
+                            <div class="form-text">Chấp nhận định dạng JPG, JPEG, PNG, WEBP. Dung lượng tối đa 2 MB.</div>
+                            <?php if (!empty($sv['anh_dai_dien'])): ?>
+                                <div class="form-check mt-1">
+                                    <input class="form-check-input" type="checkbox" name="xoa_anh" value="1" id="xoa_anh">
+                                    <label class="form-check-label small text-danger" for="xoa_anh">
+                                        Xóa ảnh đại diện hiện tại
+                                    </label>
+                                </div>
+                            <?php endif; ?>
+                        </div>
+                    </div>
+                </div>
             </div>
 
             <div class="mt-4 d-flex gap-2">
@@ -140,4 +164,16 @@
     </div>
 </div>
 
+<?= $this->endSection() ?>
+
+<?= $this->section('scripts') ?>
+<script>
+document.getElementById('input-anh')?.addEventListener('change', function (e) {
+    const file = e.target.files?.[0];
+    const preview = document.getElementById('preview-anh');
+    if (!file || !preview) return;
+    preview.src = URL.createObjectURL(file);
+    preview.classList.remove('d-none');
+});
+</script>
 <?= $this->endSection() ?>

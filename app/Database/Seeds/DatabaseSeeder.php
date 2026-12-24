@@ -8,14 +8,35 @@ class DatabaseSeeder extends Seeder
 {
     public function run()
     {
+        if ($this->db->table('tai_khoan')->countAll() === 0) {
+            $taiKhoanData = [
+                [
+                    'ten_dang_nhap' => 'admin',
+                    'mat_khau'      => password_hash('123456', PASSWORD_DEFAULT),
+                    'ho_ten'        => 'Quản trị viên',
+                    'vai_tro'       => 'admin',
+                    'trang_thai'    => 1,
+                ],
+                [
+                    'ten_dang_nhap' => 'user',
+                    'mat_khau'      => password_hash('123456', PASSWORD_DEFAULT),
+                    'ho_ten'        => 'Người dùng (Xem)',
+                    'vai_tro'       => 'user',
+                    'trang_thai'    => 1,
+                ],
+            ];
+
+            $this->db->table('tai_khoan')->insertBatch($taiKhoanData);
+            echo "Seed tài khoản mẫu thành công! (admin/123456 và user/123456)\n";
+        } else {
+            echo "Dữ liệu tài khoản đã tồn tại, bỏ qua.\n";
+        }
+
         if ($this->db->table('giang_vien')->countAll() > 0) {
-            echo "Dữ liệu mẫu đã tồn tại, bỏ qua bước seed.\n";
+            echo "Dữ liệu mẫu 6 bảng học vụ đã tồn tại, bỏ qua.\n";
             return;
         }
 
-        // ============================================================
-        // 1. BẢNG GIẢNG VIÊN
-        // ============================================================
         $giangVienData = [
             [
                 'ma_giang_vien' => 'GV001',
@@ -58,9 +79,6 @@ class DatabaseSeeder extends Seeder
             $gvIds[$row['ma_giang_vien']] = $this->db->insertID();
         }
 
-        // ============================================================
-        // 2. BẢNG LỚP HÀNH CHÍNH
-        // ============================================================
         $lopHanhChinhData = [
             [
                 'ma_lop'    => 'CNTT-K21A',
@@ -91,9 +109,6 @@ class DatabaseSeeder extends Seeder
             $lopHcIds[$row['ma_lop']] = $this->db->insertID();
         }
 
-        // ============================================================
-        // 3. BẢNG SINH VIÊN
-        // ============================================================
         $sinhVienData = [
             [
                 'ma_sinh_vien'      => 'SV210001',
@@ -139,9 +154,6 @@ class DatabaseSeeder extends Seeder
             $svIds[$row['ma_sinh_vien']] = $this->db->insertID();
         }
 
-        // ============================================================
-        // 4. BẢNG MÔN HỌC
-        // ============================================================
         $monHocData = [
             [
                 'ma_mon_hoc'  => 'IT101',
@@ -169,9 +181,6 @@ class DatabaseSeeder extends Seeder
             $mhIds[$row['ma_mon_hoc']] = $this->db->insertID();
         }
 
-        // ============================================================
-        // 5. BẢNG LỚP HỌC PHẦN
-        // ============================================================
         $lopHocPhanData = [
             [
                 'ma_lop_hp'     => 'IT102-HK124-N01',
@@ -221,9 +230,6 @@ class DatabaseSeeder extends Seeder
             $lhpIds[$row['ma_lop_hp']] = $this->db->insertID();
         }
 
-        // ============================================================
-        // 6. BẢNG ĐIỂM
-        // ============================================================
         $bangDiemData = [
             [
                 'id_sinh_vien'    => $svIds['SV210001'],
@@ -283,6 +289,6 @@ class DatabaseSeeder extends Seeder
         ];
 
         $this->db->table('bang_diem')->insertBatch($bangDiemData);
-        echo "Seed dữ liệu mẫu thành công cho 6 bảng!\n";
+        echo "Seed dữ liệu mẫu thành công cho các bảng!\n";
     }
 }

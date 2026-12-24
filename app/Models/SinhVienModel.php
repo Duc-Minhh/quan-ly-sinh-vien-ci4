@@ -10,11 +10,12 @@ class SinhVienModel extends Model
     protected $primaryKey       = 'id';
     protected $useAutoIncrement = true;
     protected $returnType       = 'array';
-    protected $useSoftDeletes   = false;
+    protected $useSoftDeletes   = true;
     protected $protectFields    = true;
     protected $allowedFields    = [
         'ma_sinh_vien',
         'ho_ten',
+        'anh_dai_dien',
         'gioi_tinh',
         'ngay_sinh',
         'email',
@@ -31,14 +32,12 @@ class SinhVienModel extends Model
     protected array $casts = [];
     protected array $castHandlers = [];
 
-    // Dates
     protected $useTimestamps = false;
     protected $dateFormat    = 'datetime';
     protected $createdField  = 'created_at';
     protected $updatedField  = 'updated_at';
     protected $deletedField  = 'deleted_at';
 
-    // Validation
     protected $validationRules      = [
         'id'                => 'permit_empty|is_natural_no_zero',
         'ma_sinh_vien'      => 'required|max_length[20]|is_unique[sinh_vien.ma_sinh_vien,id,{id}]',
@@ -81,7 +80,6 @@ class SinhVienModel extends Model
     protected $skipValidation       = false;
     protected $cleanValidationRules = true;
 
-    // Callbacks
     protected $allowCallbacks = true;
     protected $beforeInsert   = [];
     protected $afterInsert    = [];
@@ -100,7 +98,8 @@ class SinhVienModel extends Model
                 . 'gv.hoc_vi AS hoc_vi_co_van, gv.ho_ten AS ten_co_van'
             )
             ->join('lop_hanh_chinh lhc', 'lhc.id = sv.id_lop_hanh_chinh', 'left')
-            ->join('giang_vien gv', 'gv.id = lhc.id_co_van', 'left');
+            ->join('giang_vien gv', 'gv.id = lhc.id_co_van AND gv.deleted_at IS NULL', 'left')
+            ->where('sv.deleted_at', null);
 
         if (!empty($boLoc['q'])) {
             $tuKhoa = $boLoc['q'];
@@ -123,9 +122,6 @@ class SinhVienModel extends Model
         return $builder->orderBy('sv.ma_sinh_vien', 'ASC')->get()->getResultArray();
     }
 
-    /**
-     * Lấy chi tiết 1 sinh viên kèm đầy đủ thông tin lớp hành chính và cố vấn học tập.
-     */
     public function layChiTiet(int $id): ?array
     {
         return $this->db->table('sinh_vien sv')
@@ -135,9 +131,39 @@ class SinhVienModel extends Model
                 . 'gv.ma_giang_vien AS ma_co_van, gv.hoc_vi AS hoc_vi_co_van, gv.ho_ten AS ten_co_van'
             )
             ->join('lop_hanh_chinh lhc', 'lhc.id = sv.id_lop_hanh_chinh', 'left')
-            ->join('giang_vien gv', 'gv.id = lhc.id_co_van', 'left')
+            ->join('giang_vien gv', 'gv.id = lhc.id_co_van AND gv.deleted_at IS NULL', 'left')
+            ->where('sv.deleted_at', null)
             ->where('sv.id', $id)
             ->get()
             ->getRowArray();
+    }
+
+    public function layDanhSachDaXoa(): array
+    {
+        return $this->db->table('sinh_vien sv')
+            ->select(
+                'sv.*, '
+                . 'lhc.ma_lop, lhc.ten_lop'
+            )
+            ->join('lop_hanh_chinh lhc', 'lhc.id = sv.id_lop_hanh_chinh', 'left')
+            ->where('sv.deleted_at IS NOT NULL', null, false)
+            ->orderBy('sv.deleted_at', 'DESC')
+            ->get()
+            ->getResultArray();
+    }
+
+    public function demDaXoa(): int
+    {
+        return $this->db->table('sinh_vien')
+            ->where('deleted_at IS NOT NULL', null, false)
+            ->countAllResults();
+    }
+
+    public function khoiPhuc(int $id): bool
+    {
+        return $this->db->table($this->table)
+            ->where('id', $id)
+            ->where('deleted_at IS NOT NULL', null, false)
+            ->update(['deleted_at' => null]);
     }
 }

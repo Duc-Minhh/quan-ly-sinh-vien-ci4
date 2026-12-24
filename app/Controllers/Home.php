@@ -4,8 +4,10 @@ namespace App\Controllers;
 
 class Home extends BaseController
 {
-    public function index(): string
+    public function index()
     {
-        return view('welcome_message');
+        return session()->get('da_dang_nhap')
+            ? redirect()->to('sinh-vien')
+            : redirect()->to('login');
     }
 }

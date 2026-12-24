@@ -12,9 +12,6 @@ class GiangVienController extends BaseController
         $this->giangVienModel = new GiangVienModel();
     }
 
-    /**
-     * Danh sách giảng viên + tìm kiếm.
-     */
     public function index()
     {
         $tuKhoa = trim((string) $this->request->getGet('q'));
@@ -23,12 +20,23 @@ class GiangVienController extends BaseController
             'title'       => 'Danh sách Giảng viên',
             'tuKhoa'      => $tuKhoa,
             'dsGiangVien' => $this->giangVienModel->layDanhSach($tuKhoa),
+            'soDaXoa'     => $this->giangVienModel->demDaXoa(),
         ]);
     }
 
-    /**
-     * Mở form thêm mới giảng viên.
-     */
+    public function timKiemJson()
+    {
+        $tuKhoa      = trim((string) $this->request->getGet('q'));
+        $dsGiangVien = $this->giangVienModel->layDanhSach($tuKhoa);
+
+        return $this->response->setJSON([
+            'status'  => 'success',
+            'total'   => count($dsGiangVien),
+            'isAdmin' => session('vai_tro') === 'admin',
+            'data'    => $dsGiangVien,
+        ]);
+    }
+
     public function them()
     {
         return view('giang_vien/form', [
@@ -38,9 +46,6 @@ class GiangVienController extends BaseController
         ]);
     }
 
-    /**
-     * Xử lý lưu giảng viên mới vào database.
-     */
     public function luu()
     {
         $duLieu = $this->layDuLieuForm();
@@ -55,9 +60,6 @@ class GiangVienController extends BaseController
             ->with('success', 'Thêm giảng viên thành công!');
     }
 
-    /**
-     * Mở form sửa giảng viên theo ID.
-     */
     public function sua(int $id)
     {
         $gv = $this->giangVienModel->find($id);
@@ -74,9 +76,6 @@ class GiangVienController extends BaseController
         ]);
     }
 
-    /**
-     * Xử lý cập nhật giảng viên vào database.
-     */
     public function capNhat(int $id)
     {
         if (!$this->giangVienModel->find($id)) {
@@ -85,7 +84,7 @@ class GiangVienController extends BaseController
         }
 
         $duLieu       = $this->layDuLieuForm();
-        $duLieu['id'] = $id; // Truyền id để rule is_unique[...,id,{id}] bỏ qua chính bản ghi này
+        $duLieu['id'] = $id;
 
         if ($this->giangVienModel->update($id, $duLieu) === false) {
             return redirect()->back()
@@ -97,9 +96,6 @@ class GiangVienController extends BaseController
             ->with('success', 'Cập nhật giảng viên thành công!');
     }
 
-    /**
-     * Xóa giảng viên theo ID.
-     */
     public function xoa(int $id)
     {
         if (!$this->giangVienModel->find($id)) {
@@ -110,12 +106,43 @@ class GiangVienController extends BaseController
         $this->giangVienModel->delete($id);
 
         return redirect()->to('giang-vien')
-            ->with('success', 'Đã xóa giảng viên thành công!');
+            ->with('success', 'Đã chuyển giảng viên vào thùng rác!');
     }
 
-    /**
-     * Hàm gom dữ liệu gửi từ form POST (dùng chung cho luu và capNhat).
-     */
+    public function thungRac()
+    {
+        return view('giang_vien/thung_rac', [
+            'title'   => 'Thùng rác - Giảng viên',
+            'dsDaXoa' => $this->giangVienModel->layDanhSachDaXoa(),
+        ]);
+    }
+
+    public function khoiPhuc(int $id)
+    {
+        if (!$this->giangVienModel->onlyDeleted()->find($id)) {
+            return redirect()->to('giang-vien/thung-rac')
+                ->with('error', 'Không tìm thấy giảng viên trong thùng rác.');
+        }
+
+        $this->giangVienModel->khoiPhuc($id);
+
+        return redirect()->to('giang-vien/thung-rac')
+            ->with('success', 'Đã khôi phục giảng viên thành công!');
+    }
+
+    public function xoaVinhVien(int $id)
+    {
+        if (!$this->giangVienModel->onlyDeleted()->find($id)) {
+            return redirect()->to('giang-vien/thung-rac')
+                ->with('error', 'Không tìm thấy giảng viên trong thùng rác.');
+        }
+
+        $this->giangVienModel->delete($id, true);
+
+        return redirect()->to('giang-vien/thung-rac')
+            ->with('success', 'Đã xóa vĩnh viễn giảng viên khỏi hệ thống!');
+    }
+
     private function layDuLieuForm(): array
     {
         $sdt       = trim((string) $this->request->getPost('so_dien_thoai'));

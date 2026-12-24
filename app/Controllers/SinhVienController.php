@@ -18,28 +18,39 @@ class SinhVienController extends BaseController
         $this->lopModel      = new LopHanhChinhModel();
     }
 
-    /**
-     * Danh sách sinh viên + lọc theo từ khóa, lớp hành chính và trạng thái.
-     */
     public function index()
     {
-        $boLoc = [
-            'q'                 => trim((string) $this->request->getGet('q')),
-            'id_lop_hanh_chinh' => trim((string) $this->request->getGet('id_lop_hanh_chinh')),
-            'trang_thai'        => trim((string) $this->request->getGet('trang_thai')),
-        ];
+        $boLoc = $this->layBoLoc();
 
         return view('sinh_vien/index', [
             'title'      => 'Danh sách Sinh viên',
             'boLoc'      => $boLoc,
             'dsLop'      => $this->lopModel->orderBy('ma_lop', 'ASC')->findAll(),
             'dsSinhVien' => $this->sinhVienModel->layDanhSach($boLoc),
+            'soDaXoa'    => $this->sinhVienModel->demDaXoa(),
         ]);
     }
 
-    /**
-     * Mở form thêm sinh viên.
-     */
+    public function timKiemJson()
+    {
+        $boLoc      = $this->layBoLoc();
+        $dsSinhVien = $this->sinhVienModel->layDanhSach($boLoc);
+
+        foreach ($dsSinhVien as &$sv) {
+            $sv['anh_url'] = !empty($sv['anh_dai_dien'])
+                ? base_url('uploads/sinh_vien/' . $sv['anh_dai_dien'])
+                : null;
+        }
+        unset($sv);
+
+        return $this->response->setJSON([
+            'status'  => 'success',
+            'total'   => count($dsSinhVien),
+            'isAdmin' => session('vai_tro') === 'admin',
+            'data'    => $dsSinhVien,
+        ]);
+    }
+
     public function them()
     {
         return view('sinh_vien/form', [
@@ -50,14 +61,22 @@ class SinhVienController extends BaseController
         ]);
     }
 
-    /**
-     * Lưu sinh viên mới.
-     */
     public function luu()
     {
-        $duLieu = $this->layDuLieuForm();
+        $upload = $this->xuLyUploadAnh('anh_dai_dien', 'sinh_vien');
+        if (!$upload['ok']) {
+            return redirect()->back()
+                ->withInput()
+                ->with('errors', ['anh_dai_dien' => $upload['loi']]);
+        }
+
+        $duLieu                 = $this->layDuLieuForm();
+        $duLieu['anh_dai_dien'] = $upload['ten_file'];
 
         if ($this->sinhVienModel->insert($duLieu) === false) {
+            if ($upload['da_upload']) {
+                $this->xoaFileAnh('sinh_vien', $upload['ten_file']);
+            }
             return redirect()->back()
                 ->withInput()
                 ->with('errors', $this->sinhVienModel->errors());
@@ -67,9 +86,6 @@ class SinhVienController extends BaseController
             ->with('success', 'Thêm sinh viên thành công!');
     }
 
-    /**
-     * Mở form sửa sinh viên.
-     */
     public function sua(int $id)
     {
         $sv = $this->sinhVienModel->find($id);
@@ -87,35 +103,54 @@ class SinhVienController extends BaseController
         ]);
     }
 
-    /**
-     * Cập nhật sinh viên.
-     */
     public function capNhat(int $id)
     {
-        if (!$this->sinhVienModel->find($id)) {
+        $svCu = $this->sinhVienModel->find($id);
+
+        if (!$svCu) {
             return redirect()->to('sinh-vien')
                 ->with('error', 'Không tìm thấy sinh viên cần cập nhật.');
         }
 
+        $upload = $this->xuLyUploadAnh('anh_dai_dien', 'sinh_vien');
+        if (!$upload['ok']) {
+            return redirect()->back()
+                ->withInput()
+                ->with('errors', ['anh_dai_dien' => $upload['loi']]);
+        }
+
+        $xoaAnh       = (bool) $this->request->getPost('xoa_anh');
         $duLieu       = $this->layDuLieuForm();
         $duLieu['id'] = $id;
 
+        if ($upload['da_upload']) {
+            $duLieu['anh_dai_dien'] = $upload['ten_file'];
+        } elseif ($xoaAnh) {
+            $duLieu['anh_dai_dien'] = null;
+        }
+
         if ($this->sinhVienModel->update($id, $duLieu) === false) {
+            if ($upload['da_upload']) {
+                $this->xoaFileAnh('sinh_vien', $upload['ten_file']);
+            }
             return redirect()->back()
                 ->withInput()
                 ->with('errors', $this->sinhVienModel->errors());
+        }
+
+        if ($upload['da_upload'] || $xoaAnh) {
+            $this->xoaFileAnh('sinh_vien', $svCu['anh_dai_dien'] ?? null);
         }
 
         return redirect()->to('sinh-vien')
             ->with('success', 'Cập nhật sinh viên thành công!');
     }
 
-    /**
-     * Xóa sinh viên.
-     */
     public function xoa(int $id)
     {
-        if (!$this->sinhVienModel->find($id)) {
+        $sv = $this->sinhVienModel->find($id);
+
+        if (!$sv) {
             return redirect()->to('sinh-vien')
                 ->with('error', 'Không tìm thấy sinh viên cần xóa.');
         }
@@ -123,12 +158,55 @@ class SinhVienController extends BaseController
         $this->sinhVienModel->delete($id);
 
         return redirect()->to('sinh-vien')
-            ->with('success', 'Đã xóa sinh viên thành công!');
+            ->with('success', 'Đã chuyển sinh viên vào thùng rác!');
     }
 
-    /**
-     * Gom dữ liệu từ form POST.
-     */
+    public function thungRac()
+    {
+        return view('sinh_vien/thung_rac', [
+            'title'   => 'Thùng rác - Sinh viên',
+            'dsDaXoa' => $this->sinhVienModel->layDanhSachDaXoa(),
+        ]);
+    }
+
+    public function khoiPhuc(int $id)
+    {
+        if (!$this->sinhVienModel->onlyDeleted()->find($id)) {
+            return redirect()->to('sinh-vien/thung-rac')
+                ->with('error', 'Không tìm thấy sinh viên trong thùng rác.');
+        }
+
+        $this->sinhVienModel->khoiPhuc($id);
+
+        return redirect()->to('sinh-vien/thung-rac')
+            ->with('success', 'Đã khôi phục sinh viên thành công!');
+    }
+
+    public function xoaVinhVien(int $id)
+    {
+        $sv = $this->sinhVienModel->onlyDeleted()->find($id);
+
+        if (!$sv) {
+            return redirect()->to('sinh-vien/thung-rac')
+                ->with('error', 'Không tìm thấy sinh viên trong thùng rác.');
+        }
+
+        $this->sinhVienModel->delete($id, true);
+        $this->xoaFileAnh('sinh_vien', $sv['anh_dai_dien'] ?? null);
+
+        return redirect()->to('sinh-vien/thung-rac')
+            ->with('success', 'Đã xóa vĩnh viễn sinh viên khỏi hệ thống!');
+    }
+
+    private function layBoLoc(): array
+    {
+        return [
+            'q'                 => trim((string) $this->request->getGet('q')),
+            'id_lop_hanh_chinh' => trim((string) $this->request->getGet('id_lop_hanh_chinh')),
+            'trang_thai'        => trim((string) $this->request->getGet('trang_thai')),
+        ];
+    }
+
     private function layDuLieuForm(): array
     {
         $sdt    = trim((string) $this->request->getPost('so_dien_thoai'));
