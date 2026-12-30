@@ -25,6 +25,9 @@ $routes->group('', ['filter' => 'auth'], static function ($routes) {
 
     $routes->get('bang-diem', 'BangDiemController::index');
     $routes->get('bang-diem/tim-kiem', 'BangDiemController::timKiemJson');
+
+    $routes->get('sinh-vien/xuat-excel', 'SinhVienController::xuatExcel');
+    $routes->get('sinh-vien/xuat-word', 'SinhVienController::xuatWord');
 });
 
 $routes->group('', ['filter' => ['auth', 'admin']], static function ($routes) {

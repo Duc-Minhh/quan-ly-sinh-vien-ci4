@@ -2,13 +2,19 @@
 
 <?= $this->section('content') ?>
 
-<div class="d-flex justify-content-between align-items-center mb-4">
+<div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
     <div>
         <h4 class="mb-1 fw-bold">Quản lý Sinh viên</h4>
         <p class="text-muted mb-0">Hồ sơ sinh viên, lớp hành chính, cố vấn học tập và GPA tích lũy</p>
     </div>
-    <?php if (session('vai_tro') === 'admin'): ?>
-        <div class="d-flex gap-2">
+    <div class="d-flex gap-2 flex-wrap">
+        <a href="<?= site_url('sinh-vien/xuat-excel') ?>" id="btn-xuat-excel" class="btn btn-success">
+            <i class="bi bi-file-earmark-excel me-1"></i> Xuất Excel
+        </a>
+        <a href="<?= site_url('sinh-vien/xuat-word') ?>" id="btn-xuat-word" class="btn btn-outline-primary">
+            <i class="bi bi-file-earmark-word me-1"></i> Xuất Word
+        </a>
+        <?php if (session('vai_tro') === 'admin'): ?>
             <a href="<?= site_url('sinh-vien/thung-rac') ?>" class="btn btn-outline-secondary">
                 <i class="bi bi-trash me-1"></i> Thùng rác
                 <?php if (!empty($soDaXoa)): ?>
@@ -18,8 +24,8 @@
             <a href="<?= site_url('sinh-vien/them') ?>" class="btn btn-primary">
                 <i class="bi bi-plus-lg me-1"></i> Thêm sinh viên
             </a>
-        </div>
-    <?php endif; ?>
+        <?php endif; ?>
+    </div>
 </div>
 
 <div class="card shadow-sm border-0 mb-4">
@@ -189,7 +195,16 @@
 document.addEventListener('DOMContentLoaded', () => {
     const suaBaseUrl = <?= json_encode(site_url('sinh-vien/sua/')) ?>;
     const xoaBaseUrl = <?= json_encode(site_url('sinh-vien/xoa/')) ?>;
+    const xuatExcelUrl = <?= json_encode(site_url('sinh-vien/xuat-excel')) ?>;
+    const xuatWordUrl = <?= json_encode(site_url('sinh-vien/xuat-word')) ?>;
     const isAdminInit = <?= session('vai_tro') === 'admin' ? 'true' : 'false' ?>;
+
+    document.getElementById('btn-xuat-excel')?.addEventListener('click', (e) => {
+        e.currentTarget.href = xuatExcelUrl + window.location.search;
+    });
+    document.getElementById('btn-xuat-word')?.addEventListener('click', (e) => {
+        e.currentTarget.href = xuatWordUrl + window.location.search;
+    });
 
     khoiTaoLocAjax({
         formId: 'form-loc-sinh-vien',

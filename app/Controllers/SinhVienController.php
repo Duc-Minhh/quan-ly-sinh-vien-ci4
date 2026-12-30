@@ -6,6 +6,18 @@ use App\Controllers\BaseController;
 use App\Models\SinhVienModel;
 use App\Models\LopHanhChinhModel;
 use CodeIgniter\HTTP\ResponseInterface;
+use PhpOffice\PhpSpreadsheet\Cell\DataType;
+use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use PhpOffice\PhpSpreadsheet\Style\Alignment;
+use PhpOffice\PhpSpreadsheet\Style\Border;
+use PhpOffice\PhpSpreadsheet\Style\Fill;
+use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
+use PhpOffice\PhpWord\IOFactory as WordIOFactory;
+use PhpOffice\PhpWord\PhpWord;
+use PhpOffice\PhpWord\Settings as WordSettings;
+use PhpOffice\PhpWord\SimpleType\Jc;
+use PhpOffice\PhpWord\SimpleType\JcTable;
+use PhpOffice\PhpWord\SimpleType\TblWidth;
 
 class SinhVienController extends BaseController
 {
@@ -49,6 +61,220 @@ class SinhVienController extends BaseController
             'isAdmin' => session('vai_tro') === 'admin',
             'data'    => $dsSinhVien,
         ]);
+    }
+
+    public function xuatExcel()
+    {
+        $boLoc      = $this->layBoLoc();
+        $dsSinhVien = $this->sinhVienModel->layDanhSach($boLoc);
+
+        $spreadsheet = new Spreadsheet();
+        $sheet       = $spreadsheet->getActiveSheet();
+        $sheet->setTitle('Danh sách sinh viên');
+        $spreadsheet->getDefaultStyle()->getFont()->setName('Arial')->setSize(11);
+
+        $sheet->mergeCells('A1:K1');
+        $sheet->setCellValue('A1', 'DANH SÁCH SINH VIÊN');
+        $sheet->getStyle('A1')->applyFromArray([
+            'font'      => ['bold' => true, 'size' => 15, 'color' => ['rgb' => '1E293B']],
+            'alignment' => ['horizontal' => Alignment::HORIZONTAL_CENTER, 'vertical' => Alignment::VERTICAL_CENTER],
+        ]);
+        $sheet->getRowDimension(1)->setRowHeight(28);
+
+        $sheet->mergeCells('A2:K2');
+        $sheet->setCellValue('A2', 'Ngày xuất: ' . date('d/m/Y H:i') . ' — Tổng số: ' . count($dsSinhVien) . ' sinh viên');
+        $sheet->getStyle('A2')->applyFromArray([
+            'font'      => ['italic' => true, 'size' => 10, 'color' => ['rgb' => '64748B']],
+            'alignment' => ['horizontal' => Alignment::HORIZONTAL_CENTER],
+        ]);
+
+        $headers = [
+            'A' => 'STT',
+            'B' => 'Mã SV',
+            'C' => 'Họ và tên',
+            'D' => 'Giới tính',
+            'E' => 'Ngày sinh',
+            'F' => 'Email',
+            'G' => 'Số điện thoại',
+            'H' => 'Lớp hành chính',
+            'I' => 'Cố vấn học tập',
+            'J' => 'GPA (Hệ 4)',
+            'K' => 'Trạng thái',
+        ];
+
+        $headerRow = 4;
+        foreach ($headers as $col => $label) {
+            $sheet->setCellValue($col . $headerRow, $label);
+        }
+
+        $sheet->getStyle("A{$headerRow}:K{$headerRow}")->applyFromArray([
+            'font'      => ['bold' => true, 'color' => ['rgb' => 'FFFFFF']],
+            'fill'      => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => '2563EB']],
+            'alignment' => ['horizontal' => Alignment::HORIZONTAL_CENTER, 'vertical' => Alignment::VERTICAL_CENTER],
+        ]);
+        $sheet->getRowDimension($headerRow)->setRowHeight(24);
+
+        $row = $headerRow + 1;
+        foreach ($dsSinhVien as $index => $sv) {
+            $ngaySinh = !empty($sv['ngay_sinh']) ? date('d/m/Y', strtotime($sv['ngay_sinh'])) : '';
+            $lopHc    = !empty($sv['ma_lop']) ? $sv['ma_lop'] . ' - ' . $sv['ten_lop'] : 'Chưa xếp lớp';
+            $coVan    = !empty($sv['ten_co_van']) ? trim(($sv['hoc_vi_co_van'] ?? '') . ' ' . $sv['ten_co_van']) : 'Chưa phân công';
+
+            $sheet->setCellValue("A{$row}", $index + 1);
+            $sheet->setCellValueExplicit("B{$row}", (string) $sv['ma_sinh_vien'], DataType::TYPE_STRING);
+            $sheet->setCellValue("C{$row}", $sv['ho_ten']);
+            $sheet->setCellValue("D{$row}", $sv['gioi_tinh']);
+            $sheet->setCellValue("E{$row}", $ngaySinh);
+            $sheet->setCellValue("F{$row}", $sv['email']);
+            $sheet->setCellValueExplicit("G{$row}", (string) ($sv['so_dien_thoai'] ?? ''), DataType::TYPE_STRING);
+            $sheet->setCellValue("H{$row}", $lopHc);
+            $sheet->setCellValue("I{$row}", $coVan);
+            $sheet->setCellValue("J{$row}", round((float) $sv['diem_tb_tich_luy'], 2));
+            $sheet->setCellValue("K{$row}", $sv['trang_thai']);
+
+            $sheet->getStyle("J{$row}")->getNumberFormat()->setFormatCode('0.00');
+            $sheet->getStyle("A{$row}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
+            $sheet->getStyle("D{$row}:E{$row}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
+            $sheet->getStyle("J{$row}:K{$row}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
+            $row++;
+        }
+
+        $lastRow = max($headerRow, $row - 1);
+        $sheet->getStyle("A{$headerRow}:K{$lastRow}")->applyFromArray([
+            'borders' => [
+                'allBorders' => [
+                    'borderStyle' => Border::BORDER_THIN,
+                    'color'       => ['rgb' => 'CBD5E1'],
+                ],
+            ],
+        ]);
+
+        foreach (array_keys($headers) as $col) {
+            $sheet->getColumnDimension($col)->setAutoSize(true);
+        }
+
+        $stream = fopen('php://temp', 'r+');
+        $writer = new Xlsx($spreadsheet);
+        $writer->save($stream);
+        rewind($stream);
+        $content = stream_get_contents($stream);
+        fclose($stream);
+        $spreadsheet->disconnectWorksheets();
+
+        $fileName = 'danh-sach-sinh-vien-' . date('Ymd-His') . '.xlsx';
+
+        return $this->response
+            ->setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+            ->setHeader('Content-Disposition', 'attachment; filename="' . $fileName . '"')
+            ->setHeader('Cache-Control', 'max-age=0')
+            ->setBody($content);
+    }
+
+    public function xuatWord()
+    {
+        $boLoc      = $this->layBoLoc();
+        $dsSinhVien = $this->sinhVienModel->layDanhSach($boLoc);
+
+        WordSettings::setOutputEscapingEnabled(true);
+
+        $phpWord = new PhpWord();
+        $phpWord->setDefaultFontName('Times New Roman');
+        $phpWord->setDefaultFontSize(11);
+
+        $section = $phpWord->addSection([
+            'orientation'  => 'landscape',
+            'marginTop'    => 720,
+            'marginBottom' => 720,
+            'marginLeft'   => 720,
+            'marginRight'  => 720,
+        ]);
+
+        $section->addText(
+            'DANH SÁCH SINH VIÊN',
+            ['bold' => true, 'size' => 16, 'color' => '1E293B'],
+            ['alignment' => Jc::CENTER, 'spaceAfter' => 80]
+        );
+        $section->addText(
+            'Ngày xuất: ' . date('d/m/Y H:i') . ' — Tổng số: ' . count($dsSinhVien) . ' sinh viên',
+            ['italic' => true, 'size' => 10, 'color' => '64748B'],
+            ['alignment' => Jc::CENTER, 'spaceAfter' => 240]
+        );
+
+        $phpWord->addTableStyle('BangSinhVien', [
+            'borderSize'  => 6,
+            'borderColor' => 'CBD5E1',
+            'cellMargin'  => 80,
+            'alignment'   => JcTable::CENTER,
+            'width'       => 100 * 50,
+            'unit'        => TblWidth::PERCENT,
+        ], [
+            'bgColor' => '2563EB',
+        ]);
+
+        $table = $section->addTable('BangSinhVien');
+
+        $columns = [
+            ['STT', 600],
+            ['Mã SV', 1200],
+            ['Họ và tên', 2300],
+            ['Giới tính', 900],
+            ['Ngày sinh', 1250],
+            ['Email', 2500],
+            ['SĐT', 1350],
+            ['Lớp HC', 1500],
+            ['GPA', 800],
+            ['Trạng thái', 1400],
+        ];
+
+        $headerFont = ['bold' => true, 'size' => 10, 'color' => 'FFFFFF'];
+        $centerPara = ['alignment' => Jc::CENTER, 'spaceAfter' => 0];
+        $leftPara   = ['alignment' => Jc::START, 'spaceAfter' => 0];
+        $cellStyle  = ['valign' => 'center'];
+
+        $table->addRow(420, ['tblHeader' => true]);
+        foreach ($columns as [$label, $width]) {
+            $table->addCell($width, ['bgColor' => '2563EB', 'valign' => 'center'])
+                ->addText($label, $headerFont, $centerPara);
+        }
+
+        $bodyFont = ['size' => 10];
+        if (empty($dsSinhVien)) {
+            $table->addRow();
+            $table->addCell(13800, ['gridSpan' => 10, 'valign' => 'center'])
+                ->addText('Không có sinh viên nào phù hợp.', ['italic' => true, 'size' => 10, 'color' => '64748B'], $centerPara);
+        } else {
+            foreach ($dsSinhVien as $index => $sv) {
+                $ngaySinh = !empty($sv['ngay_sinh']) ? date('d/m/Y', strtotime($sv['ngay_sinh'])) : '—';
+                $lopHc    = !empty($sv['ma_lop']) ? $sv['ma_lop'] : 'Chưa xếp lớp';
+                $gpa      = number_format((float) $sv['diem_tb_tich_luy'], 2);
+
+                $table->addRow();
+                $table->addCell(600, $cellStyle)->addText((string) ($index + 1), $bodyFont, $centerPara);
+                $table->addCell(1200, $cellStyle)->addText((string) $sv['ma_sinh_vien'], ['bold' => true, 'size' => 10], $centerPara);
+                $table->addCell(2300, $cellStyle)->addText((string) $sv['ho_ten'], $bodyFont, $leftPara);
+                $table->addCell(900, $cellStyle)->addText((string) $sv['gioi_tinh'], $bodyFont, $centerPara);
+                $table->addCell(1250, $cellStyle)->addText($ngaySinh, $bodyFont, $centerPara);
+                $table->addCell(2500, $cellStyle)->addText((string) $sv['email'], $bodyFont, $leftPara);
+                $table->addCell(1350, $cellStyle)->addText((string) ($sv['so_dien_thoai'] ?: '—'), $bodyFont, $centerPara);
+                $table->addCell(1500, $cellStyle)->addText($lopHc, $bodyFont, $centerPara);
+                $table->addCell(800, $cellStyle)->addText($gpa, ['bold' => true, 'size' => 10], $centerPara);
+                $table->addCell(1400, $cellStyle)->addText((string) $sv['trang_thai'], $bodyFont, $centerPara);
+            }
+        }
+
+        $tempFile = tempnam(sys_get_temp_dir(), 'sv_word_');
+        $writer   = WordIOFactory::createWriter($phpWord, 'Word2007');
+        $writer->save($tempFile);
+        $content = file_get_contents($tempFile);
+        @unlink($tempFile);
+
+        $fileName = 'danh-sach-sinh-vien-' . date('Ymd-His') . '.docx';
+
+        return $this->response
+            ->setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document')
+            ->setHeader('Content-Disposition', 'attachment; filename="' . $fileName . '"')
+            ->setHeader('Cache-Control', 'max-age=0')
+            ->setBody($content);
     }
 
     public function them()
